@@ -1,5 +1,11 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:myportofolio_mobile/models/experience.dart';
+import 'package:myportofolio_mobile/screens/experience_list_screen.dart';
+import 'package:myportofolio_mobile/services/api_client.dart';
+import 'package:myportofolio_mobile/services/auth_state.dart';
+import 'package:myportofolio_mobile/widgets/auth_guard.dart';
 import 'package:myportofolio_mobile/widgets/left_drawer.dart';
+import 'package:provider/provider.dart';
 
 class ExperienceFormPage extends StatefulWidget {
   const ExperienceFormPage({super.key});
@@ -16,6 +22,14 @@ class _ExperienceFormPageState extends State<ExperienceFormPage> {
   String _description = "";
   DateTime? _startDate;
   DateTime? _endDate;
+  bool _isSubmitting = false;
+
+  // Format yang diterima DRF DateField: YYYY-MM-DD
+  String _apiDate(DateTime d) {
+    final month = d.month.toString().padLeft(2, '0');
+    final day = d.day.toString().padLeft(2, '0');
+    return '${d.year}-$month-$day';
+  }
 
   String _formatDate(DateTime? d) {
     if (d == null) return '-';
@@ -43,42 +57,84 @@ class _ExperienceFormPageState extends State<ExperienceFormPage> {
     return null;
   }
 
-  void _save() {
+    Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
 
-    showDialog(
-      context: context,
-      builder: (context) {
-        return AlertDialog(
+    // 1) Wajib login
+    final loggedIn = await ensureLoggedIn(context);
+    if (!loggedIn || !mounted) return;
+
+    final auth = context.read<AuthState>();
+    final api = context.read<ApiClient>();
+    final messenger = ScaffoldMessenger.of(context);
+    final token = auth.token;
+    if (token == null) return;
+
+    setState(() => _isSubmitting = true);
+
+    try {
+      // 2) Kirim POST dengan token
+      final created = await api.createExperience(
+        Experience(
+          company: _company.trim(),
+          position: _position.trim(),
+          startDate: _apiDate(_startDate!),
+          endDate: _endDate == null ? null : _apiDate(_endDate!),
+          description: _description.trim(),
+        ),
+        token: token,
+      );
+      if (!mounted) return;
+
+      // 3) Konfirmasi sukses
+      await showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
           title: const Text('Pengalaman berhasil ditambahkan!'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Perusahaan: ${_company.trim()}'),
-                Text('Posisi: ${_position.trim()}'),
-                Text('Tanggal Mulai: ${_formatDate(_startDate)}'),
-                Text(
-                  'Tanggal Selesai: '
-                  '${_endDate == null ? 'Masih berlangsung' : _formatDate(_endDate)}',
-                ),
-                Text(
-                  'Deskripsi: '
-                  '${_description.trim().isEmpty ? '-' : _description.trim()}',
-                ),
-              ],
-            ),
+          content: Text(
+            '"${created.position}" di ${created.company} tersimpan.',
           ),
           actions: [
             TextButton(
-              child: const Text('OK'),
+              child: const Text('Lihat Daftar'),
               onPressed: () => Navigator.pop(context),
             ),
           ],
-        );
-      },
-    );
+        ),
+      );
+      if (!mounted) return;
+
+      // 4) Ke daftar baru supaya entri terbaru langsung muncul
+      await Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => const ExperienceListScreen()),
+      );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      if (e.statusCode == 401) {
+        // Token tidak valid: hapus sesi, minta login lagi
+        await auth.logout();
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(
+              content: Text('Sesi berakhir. Silakan login kembali.'),
+            ),
+          );
+        if (!mounted) return;
+        await ensureLoggedIn(context);
+      } else {
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text('Gagal menyimpan pengalaman (${e.statusCode})'),
+            ),
+          );
+      }
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
+    }
   }
 
   Widget _dateField({
@@ -238,11 +294,17 @@ class _ExperienceFormPageState extends State<ExperienceFormPage> {
                     style: ButtonStyle(
                       backgroundColor: WidgetStateProperty.all(Colors.indigo),
                     ),
-                    onPressed: _save,
-                    child: const Text(
-                      "Simpan",
-                      style: TextStyle(color: Colors.white),
-                    ),
+                    onPressed: _isSubmitting ? null : _save,
+                    child: _isSubmitting
+                        ? const SizedBox(
+                            height: 20,
+                            width: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Text(
+                            "Simpan",
+                            style: TextStyle(color: Colors.white),
+                          ),
                   ),
                 ),
               ),
