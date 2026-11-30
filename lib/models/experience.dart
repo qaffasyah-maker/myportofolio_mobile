@@ -16,13 +16,13 @@ class Experience {
   factory Experience.fromJson(Map<String, dynamic> json) =>
       _$ExperienceFromJson(json);
 
-  @JsonKey(includeToJson: false)   // id dibuat server, jangan dikirim
+  @JsonKey(includeToJson: false) // id dibuat server, jangan dikirim
   final String? id;
   final String company;
   final String position;
-  final String startDate;          // format "YYYY-MM-DD"
-  final String? endDate;           // null = masih berlangsung
-  @JsonKey(defaultValue: '')       // field opsional
+  final String startDate; // format "YYYY-MM-DD"
+  final String? endDate; // null = masih berlangsung
+  @JsonKey(defaultValue: '') // field opsional
   final String description;
 
   Map<String, dynamic> toJson() => _$ExperienceToJson(this);

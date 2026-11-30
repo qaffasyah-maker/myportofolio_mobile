@@ -58,7 +58,7 @@ class ApiClient {
     return Project.fromJson(decoded);
   }
 
-    // PUBLIK: tidak butuh token
+  // PUBLIK: tidak butuh token
   Future<List<Experience>> getExperiences() async {
     final response = await _client.get(
       _uri('/api/v1/experiences/'),

@@ -53,7 +53,7 @@ class LeftDrawer extends StatelessWidget {
               );
             },
           ),
-                    ListTile(
+          ListTile(
             leading: const Icon(Icons.folder_outlined),
             title: const Text('Projects'),
             onTap: () {
@@ -96,7 +96,7 @@ class LeftDrawer extends StatelessWidget {
             leading: const Icon(Icons.work_outline),
             title: const Text('Add Experience'),
             // Navigasi ke halaman tambah pengalaman
-                        // Navigasi ke halaman tambah pengalaman (wajib login)
+            // Navigasi ke halaman tambah pengalaman (wajib login)
             onTap: () async {
               if (!await ensureLoggedIn(context)) return;
               if (!context.mounted) return;
